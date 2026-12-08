@@ -14,6 +14,8 @@ import fixtureAssistsRouter from "./routes/fixtureAssists.js";
 import fixtureEquipmentStateRouter from "./routes/fixtureEquipmentStateRouter.js";
 import fixtureEventsRawRouter from "./routes/fixtureEventsRawRouter.js";
 import fixtureMapsRouter from "./routes/fixtureMapsRouter.js";
+import fixtureStreamsRouter from "./routes/fixtureStreamsRoute.js";
+import fixtureLineupRouter from "./routes/fixtureLineupRoute.js";
 import matchEventRoute from "./routes/matchEventRoute.js";
 import mapBreakdownRoute from "./routes/mapBreakdownRoute.js";
 import fixturesByComp from "./routes/fixtureByCompetitionRoute.js";
@@ -21,6 +23,7 @@ import mapStatsRoute from "./routes/mapStatsRoute.js";
 import populateRoutes from "./routes/populateRoutes.js";
 import lolMapStats from "./routes/lolStatsRoute.js";
 import dota2MapStats from "./routes/dota2StatsRoute.js";
+import cs2PickBanRoute from "./routes/cs2PickBanRoute.js";
 import bracketsRoutes from "./routes/bracketsRoutes.js";
 
 dotenv.config(); // ⚠️ Load environment variables before using them
@@ -51,8 +54,11 @@ app.use("/fixtures", apiKeyAuth, fixtureAssistsRouter);
 app.use("/fixtures", apiKeyAuth, fixtureEquipmentStateRouter);
 app.use("/fixtures", apiKeyAuth, fixtureEventsRawRouter);
 app.use("/fixtures", apiKeyAuth, fixtureMapsRouter);
+app.use("/fixtures", apiKeyAuth, fixtureStreamsRouter);
+app.use("/fixtures", apiKeyAuth, fixtureLineupRouter);
 app.use("/fixtures/lol", apiKeyAuth, lolMapStats);
 app.use("/fixtures/dota2", apiKeyAuth, dota2MapStats);
+app.use("/fixtures/cs2", apiKeyAuth, cs2PickBanRoute);
 app.use("/db", apiKeyAuth, dbAPIRoutes);
 app.use("/db/populate", populateRoutes);
 app.use("/map-stats", apiKeyAuth, mapStatsRoute);

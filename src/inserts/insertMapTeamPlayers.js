@@ -72,9 +72,20 @@ async function fetchMapTeamPlayers(fixtureId) {
       }
     }
 
+    // Full pick/ban sequence (both picks and bans), straight from the same
+    // response already fetched above for the is_pick flag below — no extra
+    // GSK call. See cs2_pick_ban in dbsetup/init/02-create-tables.sql.
+    const pickBanRows = (pickBanData.pickBan || []).map(item => [
+      fixtureId,
+      item.order ?? 0,
+      item.teamId ?? 0,
+      item.mapName ?? '',
+      item.pickOrBan ?? '',
+    ]);
+
     if (!fixtureData?.maps || !Array.isArray(fixtureData.maps)) {
       console.warn(`[WARN] GSK returned no maps for fixture ${fixtureId} (status: ${fixtureData?.status ?? 'unknown'})`);
-      return { teamStatsResult: [], teamRoundScores: [] };
+      return { teamStatsResult: [], teamRoundScores: [], pickBanRows };
     }
 
     const pickMap = {};
@@ -144,16 +155,17 @@ async function fetchMapTeamPlayers(fixtureId) {
 
     return {
       teamStatsResult,
-      teamRoundScores
+      teamRoundScores,
+      pickBanRows
     };
 
   } catch (error) {
     console.error(`[ERROR] Fixture ${fixtureId}:`, error.message);
-    return { teamStatsResult: [], teamRoundScores: [] };
+    return { teamStatsResult: [], teamRoundScores: [], pickBanRows: [] };
   }
 }
 
-async function insertMapTeamPlayers(db, { teamStatsResult, teamRoundScores }) {
+async function insertMapTeamPlayers(db, { teamStatsResult, teamRoundScores, pickBanRows }) {
   try {
     if (teamStatsResult.length > 0) {
       const playerQuery = `
@@ -189,6 +201,21 @@ async function insertMapTeamPlayers(db, { teamStatsResult, teamRoundScores }) {
 
       await db.query(roundQuery, [teamRoundScores]);
       console.log(`[✓] Inserted ${teamRoundScores.length} records in map_team_round_scores`);
+    }
+
+    if (pickBanRows && pickBanRows.length > 0) {
+      const pickBanQuery = `
+        INSERT INTO cs2_pick_ban (
+          fixture_id, \`order\`, team_id, map_name, type
+        ) VALUES ?
+        ON DUPLICATE KEY UPDATE
+          team_id = VALUES(team_id),
+          map_name = VALUES(map_name),
+          type = VALUES(type)
+      `;
+
+      await db.query(pickBanQuery, [pickBanRows]);
+      console.log(`[✓] Inserted ${pickBanRows.length} records in cs2_pick_ban`);
     }
 
   } catch (err) {

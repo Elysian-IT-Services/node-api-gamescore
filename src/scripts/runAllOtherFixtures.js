@@ -4,6 +4,8 @@ import { dbCS2, dbLOL, dbDOTA2 } from "../db.js";
 import { processMapTeamPlayers } from '../inserts/inserLolMapStats.js';
 import { processLolPickBan } from '../inserts/insertLolPickBan.js';
 import { processLolPlayersBuild } from '../inserts/inserLolPlayersBuild.js';
+import { processFixtureStreams } from '../inserts/insertFixtureStreams.js';
+import { processFixtureLineup } from '../inserts/insertFixtureLineup.js';
 
 // Available DB connections
 const dbConnections = { cs2: dbCS2, lol: dbLOL, dota2: dbDOTA2 };
@@ -33,6 +35,23 @@ export async function runAllOtherFixtures(sp = null) {
       console.log(
         `--- Finished processing sport: ${sport}, ${processedIds.length} fixtures processed ---`
       );
+
+      // Streams apply to every sport alike (unlike maps/pick-ban/build below,
+      // which are LoL/Dota2 or CS2 only), so this runs here instead of in
+      // nextStep().
+      try {
+        await processFixtureStreams(sport, allProcessedFixtures);
+        console.log(`✅ Streams processed for ${sport.toUpperCase()}`);
+      } catch (err) {
+        console.error(`❌ Streams failed for ${sport.toUpperCase()}:`, err.message);
+      }
+
+      try {
+        await processFixtureLineup(sport, allProcessedFixtures);
+        console.log(`✅ Lineup processed for ${sport.toUpperCase()}`);
+      } catch (err) {
+        console.error(`❌ Lineup failed for ${sport.toUpperCase()}:`, err.message);
+      }
     } catch (error) {
       failedCount++;
       failedDatabases.push(sport);
