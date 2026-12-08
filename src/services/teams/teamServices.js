@@ -124,7 +124,7 @@ export const getTeamForm = async (teamId, sport = 'cs2', limit = 5) => {
   const safeLimit = Number.isInteger(limit) && limit > 0 ? limit : 5;
 
   const [rows] = await db.query(
-    `SELECT id, competition_id, competition_name, start_time, end_time, winner_id,
+    `SELECT id, competition_id, competition_name, start_time, end_time, winner_id, status,
             participants0_id, participants0_name, participants0_score,
             participants1_id, participants1_name, participants1_score
      FROM fixtures
@@ -164,6 +164,7 @@ export const getTeamForm = async (teamId, sport = 'cs2', limit = 5) => {
       fixtureId: row.id,
       competitionId: row.competition_id,
       competitionName: row.competition_name,
+      status: row.status,
       endTime: row.end_time,
       result,
       teamScore,
