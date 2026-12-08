@@ -112,20 +112,25 @@ export const findById = async (id, sport = 'cs2') => {
 
 // Last N decided fixtures for a team (W/L/D + opponent), computed entirely
 // from fixtures already stored locally — no GSK call needed, unlike
-// streams/lineup/pick-ban. winner_id IS NOT NULL is the "decided" filter,
-// since it's only ever set once a fixture has a real outcome.
+// streams/lineup/pick-ban.
+//
+// Filters on status, not winner_id: for cs2, status/end_time/scores are
+// written by the live pipeline (live-data-updater.js) while winner_id/tie
+// are written by a separate batch job (insertOnlyOtherFixtures.js) on its
+// own schedule, so a fixture can already be 'Ended' with a real score while
+// winner_id is still null. 'Cancelled' is excluded — no result to show.
 export const getTeamForm = async (teamId, sport = 'cs2', limit = 5) => {
   const db = getDbBySport(sport);
   const safeLimit = Number.isInteger(limit) && limit > 0 ? limit : 5;
 
   const [rows] = await db.query(
-    `SELECT id, competition_id, competition_name, start_time, end_time, tie, winner_id,
+    `SELECT id, competition_id, competition_name, start_time, end_time, winner_id,
             participants0_id, participants0_name, participants0_score,
             participants1_id, participants1_name, participants1_score
      FROM fixtures
      WHERE (participants0_id = ? OR participants1_id = ?)
-       AND winner_id IS NOT NULL
-     ORDER BY end_time DESC
+       AND status IN ('Ended', 'Forfeited')
+     ORDER BY COALESCE(end_time, start_time) DESC
      LIMIT ${safeLimit}`,
     [teamId, teamId]
   );
@@ -137,7 +142,23 @@ export const getTeamForm = async (teamId, sport = 'cs2', limit = 5) => {
       : { id: row.participants0_id, name: row.participants0_name };
     const teamScore = isTeam0 ? row.participants0_score : row.participants1_score;
     const opponentScore = isTeam0 ? row.participants1_score : row.participants0_score;
-    const result = row.tie ? 'D' : (String(row.winner_id) === String(teamId) ? 'W' : 'L');
+
+    // Prefer comparing scores directly — reliable even when winner_id hasn't
+    // caught up yet. Only fall back to winner_id when scores tie or are
+    // missing (e.g. a 0-0 forfeit), since GSK can record a winner there
+    // with no real score.
+    const hasScores = teamScore !== null && teamScore !== '' && opponentScore !== null && opponentScore !== '';
+    const teamScoreNum = hasScores ? Number(teamScore) : NaN;
+    const opponentScoreNum = hasScores ? Number(opponentScore) : NaN;
+
+    let result;
+    if (hasScores && teamScoreNum !== opponentScoreNum) {
+      result = teamScoreNum > opponentScoreNum ? 'W' : 'L';
+    } else if (row.winner_id) {
+      result = String(row.winner_id) === String(teamId) ? 'W' : 'L';
+    } else {
+      result = 'D';
+    }
 
     return {
       fixtureId: row.id,
